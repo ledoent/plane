@@ -34,8 +34,9 @@ describe("FilterConfig operator options - negation", () => {
     const config = buildStateConfig(true);
 
     expect(config.getAllDisplayOperatorOptionsByValue(["state-1", "state-2"])).toEqual([
-      { value: COLLECTION_OPERATOR.IN, label: "is any of" },
-      { value: "not_in", label: "is none of" },
+      { value: COLLECTION_OPERATOR.IN, label: "is any of", labelI18nKey: "rich_filters.operators.is_any_of" },
+      // Negated labels have no translation key yet, so the English label is shown.
+      { value: "not_in", label: "is none of", labelI18nKey: undefined },
     ]);
   });
 
@@ -45,8 +46,8 @@ describe("FilterConfig operator options - negation", () => {
     // This is the case in the screenshot that started this work: one state picked, so the
     // chip reads "is" and the negated option must read "is not" rather than "is none of".
     expect(config.getAllDisplayOperatorOptionsByValue(["state-1"])).toEqual([
-      { value: COLLECTION_OPERATOR.IN, label: "is" },
-      { value: "not_in", label: "is not" },
+      { value: COLLECTION_OPERATOR.IN, label: "is", labelI18nKey: "rich_filters.operators.is" },
+      { value: "not_in", label: "is not", labelI18nKey: undefined },
     ]);
   });
 
@@ -54,7 +55,7 @@ describe("FilterConfig operator options - negation", () => {
     const config = buildStateConfig(false);
 
     expect(config.getAllDisplayOperatorOptionsByValue(["state-1"])).toEqual([
-      { value: COLLECTION_OPERATOR.IN, label: "is" },
+      { value: COLLECTION_OPERATOR.IN, label: "is", labelI18nKey: "rich_filters.operators.is" },
     ]);
   });
 
@@ -68,10 +69,10 @@ describe("FilterConfig operator options - negation", () => {
     );
 
     expect(config.getAllDisplayOperatorOptionsByValue(undefined)).toEqual([
-      { value: "exact", label: "is" },
-      { value: "not_exact", label: "is not" },
-      { value: "range", label: "between" },
-      { value: "not_range", label: "is not between" },
+      { value: "exact", label: "is", labelI18nKey: "rich_filters.operators.is" },
+      { value: "not_exact", label: "is not", labelI18nKey: undefined },
+      { value: "range", label: "between", labelI18nKey: "rich_filters.operators.between" },
+      { value: "not_range", label: "is not between", labelI18nKey: undefined },
     ]);
   });
 
