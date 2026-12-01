@@ -1,7 +1,8 @@
 name: ledoent build (Plane images → Zot)
 
-# Builds linux/amd64 images for the Plane services from the fork's feature
-# branch and pushes to registry.hz.ledoweb.com/ledoent/plane-*.
+# Builds linux/amd64 images for the Plane services from the deploy aggregate
+# (deploy/measinst-v1.5, built by git-aggregator from infra's
+# apps/plane/repos.yaml) and pushes to registry.hz.ledoweb.com/ledoent/plane-*.
 #
 # This is a fork-owned file, deliberately NOT an edit to upstream's
 # build-branch.yml (which targets Docker Hub with makeplane credentials).
@@ -16,13 +17,14 @@ name: ledoent build (Plane images → Zot)
 # Requires the ZOT_PUSH_PASSWORD repo secret (robot-push-ledoent, scoped to
 # ledoent/** with create+update but not delete).
 
+# Dispatch-only. This used to build on every push to feat/worklogs, but the
+# images now come from the aggregate, and a push trigger there would race the
+# explicitly-tagged dispatch the release runbook uses (infra apps/plane/README.md).
 on:
-  push:
-    branches: [feat/worklogs]
   workflow_dispatch:
     inputs:
       version:
-        description: "Image tag (e.g. v1.4.0-worklogs-abc1234). Defaults to planeVersion + git SHA."
+        description: "Image tag (e.g. v1.5.1-worklogs-agg-abc1234def). Defaults to the upstream base + git SHA."
         required: false
 
 concurrency:
@@ -47,7 +49,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.18.0
+          # Same Node as the Dockerfiles' pinned base image (MEASU-117).
+          node-version: 22.23.5
           cache: pnpm
 
       - name: Install
@@ -80,9 +83,9 @@ jobs:
           else
             # planeVersion in the chart values is the upstream base this fork
             # sits on; encoding it keeps the tag honest about provenance.
-            BASE=v1.4.0
-            SHA=$(git rev-parse --short HEAD)
-            TAG="${BASE}-worklogs-${SHA}"
+            BASE=v1.5.1
+            SHA=$(git rev-parse --short=10 HEAD)
+            TAG="${BASE}-worklogs-agg-${SHA}"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Building $TAG"
@@ -145,8 +148,9 @@ jobs:
           cache-from: type=gha,scope=live
           cache-to: type=gha,scope=live,mode=max
 
-      # Note the narrower context: Dockerfile.api COPYs requirements.txt from
-      # the build root, so it builds from apps/api rather than the repo root.
+      # Note the narrower context: Dockerfile.api COPYs pyproject.toml and
+      # uv.lock from the build root, so it builds from apps/api rather than the
+      # repo root.
       - name: Build and push plane-backend
         uses: docker/build-push-action@v6
         with:
