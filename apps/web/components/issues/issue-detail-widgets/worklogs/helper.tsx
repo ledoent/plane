@@ -7,7 +7,7 @@
 import { useMemo } from "react";
 // plane imports
 import { useTranslation } from "@plane/i18n";
-import { TOAST_TYPE, setToast } from "@plane/propel/toast";
+import { setToast } from "@plane/blocks/toast";
 import type { TIssueServiceType, TIssueWorklogEditableFields } from "@plane/types";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
@@ -43,13 +43,13 @@ export const useWorklogOperations = (
           if (!workspaceSlug || !projectId || !issueId) throw new Error("Missing required fields");
           await createWorklog(workspaceSlug, projectId, issueId, data);
           setToast({
-            type: TOAST_TYPE.SUCCESS,
+            type: "success",
             title: t("worklogs.toasts.created.title"),
             message: t("worklogs.toasts.created.message"),
           });
         } catch (error: any) {
           setToast({
-            type: TOAST_TYPE.ERROR,
+            type: "error",
             title: t("worklogs.toasts.not_created.title"),
             message: readError(error, t("worklogs.toasts.not_created.message")),
           });
@@ -61,13 +61,13 @@ export const useWorklogOperations = (
           if (!workspaceSlug || !projectId || !issueId) throw new Error("Missing required fields");
           await updateWorklog(workspaceSlug, projectId, issueId, worklogId, data);
           setToast({
-            type: TOAST_TYPE.SUCCESS,
+            type: "success",
             title: t("worklogs.toasts.updated.title"),
             message: t("worklogs.toasts.updated.message"),
           });
         } catch (error: any) {
           setToast({
-            type: TOAST_TYPE.ERROR,
+            type: "error",
             title: t("worklogs.toasts.not_updated.title"),
             message: readError(error, t("worklogs.toasts.not_updated.message")),
           });
@@ -79,13 +79,13 @@ export const useWorklogOperations = (
           if (!workspaceSlug || !projectId || !issueId) throw new Error("Missing required fields");
           await removeWorklog(workspaceSlug, projectId, issueId, worklogId);
           setToast({
-            type: TOAST_TYPE.SUCCESS,
+            type: "success",
             title: t("worklogs.toasts.removed.title"),
             message: t("worklogs.toasts.removed.message"),
           });
         } catch (error: any) {
           setToast({
-            type: TOAST_TYPE.ERROR,
+            type: "error",
             title: t("worklogs.toasts.not_removed.title"),
             message: readError(error, t("worklogs.toasts.not_removed.message")),
           });

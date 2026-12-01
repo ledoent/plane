@@ -150,13 +150,21 @@ pattern. Entries show author, date, duration and description; the collapsible's
 indicator is the total from `worklogs/summary/`; a "Log time" button in the
 action row opens an inline form.
 
+Since the v1.5.1 rebase the widget is an `EntityDetailWidgetSection` from
+`@plane/blocks/entity-detail` (the total rides in its `titleAccessory` slot, so
+it stays visible while collapsed), the "Log time" button is an
+`EntityDetailWidgetToolbarTextButton` in its own toolbar group, and controls
+come from `@makeplane/propel`. propel's `Input` takes no `className`, so field
+widths live on wrapper elements; an invalid duration is signalled with
+`aria-invalid`.
+
 ```
 packages/types/src/issues/issue_worklog.ts
 packages/utils/src/work-item/worklog.ts          parser + formatter
 packages/utils/tests/worklog.test.ts             14 tests
-apps/web/core/services/issue/issue_worklog.service.ts
-apps/web/core/store/issue/issue-details/worklog.store.ts
-apps/web/core/components/issues/issue-detail-widgets/worklogs/
+apps/web/services/issue/issue_worklog.service.ts
+apps/web/store/issue/issue-details/worklog.store.ts
+apps/web/components/issues/issue-detail-widgets/worklogs/
 e2e/worklogs.ui.spec.ts                          3 browser tests
 ```
 

@@ -6,9 +6,9 @@
 
 import React, { useEffect, useRef, useState } from "react";
 // plane imports
+import { Button } from "@makeplane/propel/components/button";
+import { Input } from "@makeplane/propel/components/input";
 import { useTranslation } from "@plane/i18n";
-import { Button } from "@plane/propel/button";
-import { Input } from "@plane/propel/input";
 import { formatMinutesAsDuration, parseDurationToMinutes } from "@plane/utils";
 // local imports
 import type { TWorklogOperations } from "./helper";
@@ -91,10 +91,12 @@ export function LogTimeForm(props: Props) {
       className="mt-2 flex flex-col gap-2 rounded-sm border-[0.5px] border-subtle bg-surface-2 p-3"
       data-testid={editing ? "worklog-edit-form" : "worklog-form"}
     >
+      {/* propel's Input takes no className, so widths live on wrappers. */}
       <div className="flex flex-wrap items-start gap-2">
-        <div className="flex flex-col gap-1">
+        <div className="flex w-32 flex-col gap-1">
           <Input
             ref={durationRef}
+            size="md"
             id="worklog-duration"
             name="duration"
             type="text"
@@ -102,41 +104,60 @@ export function LogTimeForm(props: Props) {
             onChange={(e) => setDuration(e.target.value)}
             placeholder={t("worklogs.form.duration_placeholder")}
             aria-label={t("worklogs.form.duration_label")}
-            hasError={!!error}
-            className="w-32"
+            aria-invalid={!!error || undefined}
+            aria-describedby={error ? "worklog-duration-error" : undefined}
             data-testid="worklog-duration-input"
           />
-          {error && <span className="text-danger text-caption-sm-regular">{error}</span>}
+          {error && (
+            <span id="worklog-duration-error" className="text-caption-sm-regular text-danger-primary">
+              {error}
+            </span>
+          )}
         </div>
-        <Input
-          id="worklog-logged-at"
-          name="logged_at"
-          type="date"
-          value={loggedAt}
-          onChange={(e) => setLoggedAt(e.target.value)}
-          aria-label={t("worklogs.form.date_label")}
-          className="w-40"
-          data-testid="worklog-date-input"
-        />
-        <Input
-          id="worklog-description"
-          name="description"
-          type="text"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder={t("worklogs.form.description_placeholder")}
-          aria-label={t("worklogs.form.description_label")}
-          className="min-w-48 flex-1"
-          data-testid="worklog-description-input"
-        />
+        <div className="w-40">
+          <Input
+            size="md"
+            id="worklog-logged-at"
+            name="logged_at"
+            type="date"
+            value={loggedAt}
+            onChange={(e) => setLoggedAt(e.target.value)}
+            aria-label={t("worklogs.form.date_label")}
+            data-testid="worklog-date-input"
+          />
+        </div>
+        <div className="min-w-48 flex-1">
+          <Input
+            size="md"
+            id="worklog-description"
+            name="description"
+            type="text"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder={t("worklogs.form.description_placeholder")}
+            aria-label={t("worklogs.form.description_label")}
+            data-testid="worklog-description-input"
+          />
+        </div>
       </div>
       <div className="flex items-center gap-2">
-        <Button type="submit" variant="primary" size="base" loading={isSubmitting} data-testid="worklog-submit">
-          {isSubmitting ? t("common.adding") : editing ? t("common.save") : t("worklogs.form.submit")}
-        </Button>
-        <Button type="button" variant="secondary" size="base" onClick={onClose}>
-          {t("common.cancel")}
-        </Button>
+        <Button
+          type="submit"
+          variant="primary"
+          size="md"
+          stretch="auto"
+          loading={isSubmitting}
+          label={isSubmitting ? t("common.adding") : editing ? t("save") : t("worklogs.form.submit")}
+          data-testid="worklog-submit"
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          size="md"
+          stretch="auto"
+          onClick={onClose}
+          label={t("common.cancel")}
+        />
       </div>
     </form>
   );

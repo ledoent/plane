@@ -7,13 +7,15 @@
 import React from "react";
 import { observer } from "mobx-react";
 // plane imports
+import { EntityDetailWidgetSection } from "@plane/blocks/entity-detail";
+import { useTranslation } from "@plane/i18n";
 import type { TIssueServiceType } from "@plane/types";
-import { Collapsible } from "@plane/ui";
 // hooks
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 // local imports
 import { WorklogsCollapsibleContent } from "./content";
-import { WorklogsCollapsibleTitle } from "./title";
+import { WorklogsActionButton } from "./quick-action-button";
+import { WorklogsTotal } from "./title";
 
 type Props = {
   workspaceSlug: string;
@@ -25,24 +27,22 @@ type Props = {
 
 export const WorklogsCollapsible = observer(function WorklogsCollapsible(props: Props) {
   const { workspaceSlug, projectId, issueId, disabled = false, issueServiceType } = props;
+  // i18n
+  const { t } = useTranslation();
   // store hooks
   const { openWidgets, toggleOpenWidget } = useIssueDetail(issueServiceType);
   // derived values
   const isCollapsibleOpen = openWidgets.includes("worklogs");
 
   return (
-    <Collapsible
+    <EntityDetailWidgetSection
+      title={t("worklogs.title")}
       isOpen={isCollapsibleOpen}
       onToggle={() => toggleOpenWidget("worklogs")}
-      title={
-        <WorklogsCollapsibleTitle
-          isOpen={isCollapsibleOpen}
-          issueId={issueId}
-          disabled={disabled}
-          issueServiceType={issueServiceType}
-        />
-      }
-      buttonClassName="w-full"
+      // The total, not an entry count, and kept visible while collapsed —
+      // see WorklogsTotal.
+      titleAccessory={<WorklogsTotal issueId={issueId} issueServiceType={issueServiceType} />}
+      actions={!disabled ? <WorklogsActionButton issueServiceType={issueServiceType} disabled={disabled} /> : undefined}
     >
       <WorklogsCollapsibleContent
         workspaceSlug={workspaceSlug}
@@ -51,6 +51,6 @@ export const WorklogsCollapsible = observer(function WorklogsCollapsible(props: 
         disabled={disabled}
         issueServiceType={issueServiceType}
       />
-    </Collapsible>
+    </EntityDetailWidgetSection>
   );
 });

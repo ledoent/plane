@@ -6,7 +6,13 @@
 
 import React from "react";
 import { TooltipProvider } from "@makeplane/propel/components/tooltip";
-import { AttachOutline, LinkOutline, RelationsOutline, SubWorkItemsOutline } from "@makeplane/propel/icons";
+import {
+  AddTimeTrackingOutline,
+  AttachOutline,
+  LinkOutline,
+  RelationsOutline,
+  SubWorkItemsOutline,
+} from "@makeplane/propel/icons";
 // plane imports
 import {
   EntityDetailWidgetToolbar,
@@ -17,11 +23,13 @@ import {
 } from "@plane/blocks/entity-detail";
 import { useTranslation } from "@plane/i18n";
 import type { TIssueServiceType, TWorkItemWidgets } from "@plane/types";
+import { EIssueServiceType } from "@plane/types";
 // local imports
 import { IssueAttachmentActionButton } from "./attachments";
 import { IssueLinksActionButton } from "./links";
 import { RelationActionButton } from "./relations";
 import { SubIssuesActionButton } from "./sub-issues";
+import { WorklogsActionButton } from "./worklogs";
 
 type Props = {
   workspaceSlug: string;
@@ -39,6 +47,9 @@ export function IssueDetailWidgetActionButtons(props: Props) {
   // derived values
   const showLinks = !hideWidgets?.includes("links");
   const showAttachments = !hideWidgets?.includes("attachments");
+  // Worklog routes are registered under `issues/` only — an epic has nowhere
+  // to post the time to.
+  const showWorklogs = !hideWidgets?.includes("worklogs") && issueServiceType !== EIssueServiceType.EPICS;
 
   return (
     <TooltipProvider>
@@ -106,6 +117,21 @@ export function IssueDetailWidgetActionButtons(props: Props) {
                 issueServiceType={issueServiceType}
               />
             )}
+          </EntityDetailWidgetToolbarGroup>
+        )}
+        {showWorklogs && (
+          <EntityDetailWidgetToolbarGroup>
+            <WorklogsActionButton
+              customButton={
+                <EntityDetailWidgetToolbarTextButton
+                  icon={<AddTimeTrackingOutline className="size-3.5 shrink-0" />}
+                  label={t("worklogs.log_time")}
+                  disabled={disabled}
+                />
+              }
+              disabled={disabled}
+              issueServiceType={issueServiceType}
+            />
           </EntityDetailWidgetToolbarGroup>
         )}
       </EntityDetailWidgetToolbar>

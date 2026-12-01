@@ -40,7 +40,7 @@ export const WorklogsCollapsibleContent = observer(function WorklogsCollapsibleC
   const worklogIds = getWorklogsByIssueId(issueId) ?? [];
 
   return (
-    <div className="flex flex-col gap-2 py-2" data-testid="worklogs-content">
+    <div className="flex flex-col gap-2" data-testid="worklogs-content">
       {worklogIds.length === 0 && !isWorklogFormOpen && (
         <p className="text-caption-sm-regular text-tertiary">{t("worklogs.empty")}</p>
       )}
