@@ -183,3 +183,80 @@ class TestProjectScopedIssueSearch:
         )
         assert response.status_code == status.HTTP_200_OK
         assert _names(response.json()) == {issues["gateway"].name}
+
+
+ENTITY_SEARCH = "/api/workspaces/{slug}/entity-search/"
+
+
+@pytest.mark.contract
+class TestSearchRespectsGuestRestriction:
+    """Body search must not hand a restricted guest what the list views hide.
+
+    v1.5.0 scoped every search query so that, on a project with
+    ``guest_view_all_features`` off, a guest only finds work items they
+    created. The fork's tokenized/body matching is spliced into those same
+    queries, so a word that lives only in someone else's description must stay
+    invisible to the guest on all three search endpoints.
+    """
+
+    @pytest.fixture
+    def guest(self, db, workspace, project):
+        from rest_framework.test import APIClient
+
+        uid = uuid4().hex[:8]
+        user = User.objects.create(email=f"guest-{uid}@plane.so", username=f"guest_{uid}")
+        WorkspaceMember.objects.create(workspace=workspace, member=user, role=5)
+        ProjectMember.objects.create(project=project, member=user, role=5, is_active=True)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return {"user": user, "client": client}
+
+    @pytest.fixture
+    def guests_own(self, project, guest):
+        issue = _issue(project, "Guest's own note", "Sage came up in the guest's own item.")
+        # BaseModel.save stamps created_by from the request user (none here).
+        Issue.objects.filter(pk=issue.pk).update(created_by=guest["user"])
+        return issue
+
+    def _restrict(self, project, restricted=True):
+        project.guest_view_all_features = not restricted
+        project.save()
+
+    def test_global_search_hides_others_bodies_from_a_restricted_guest(
+        self, workspace, project, issues, guest, guests_own
+    ):
+        self._restrict(project)
+        results = _search(guest["client"], workspace.slug, "sage")
+        assert _names(results) == {guests_own.name}
+
+    def test_entity_search_hides_others_bodies_from_a_restricted_guest(
+        self, workspace, project, issues, guest, guests_own
+    ):
+        self._restrict(project)
+        response = guest["client"].get(
+            ENTITY_SEARCH.format(slug=workspace.slug),
+            {"query": "sage", "query_type": "issue", "count": 50},
+        )
+        assert response.status_code == status.HTTP_200_OK
+        assert _names(response.json()["issue"]) == {guests_own.name}
+
+    def test_project_issue_search_hides_others_bodies_from_a_restricted_guest(
+        self, workspace, project, issues, guest, guests_own
+    ):
+        self._restrict(project)
+        response = guest["client"].get(
+            PROJECT_ISSUE_SEARCH.format(slug=workspace.slug, project_id=project.id),
+            {"search": "sage"},
+        )
+        assert response.status_code == status.HTTP_200_OK
+        assert _names(response.json()) == {guests_own.name}
+
+    def test_an_unrestricted_guest_finds_bodies_like_a_member(self, workspace, project, issues, guest, guests_own):
+        self._restrict(project, restricted=False)
+        results = _search(guest["client"], workspace.slug, "sage")
+        assert _names(results) == {guests_own.name, issues["gateway"].name}
+
+    def test_a_member_still_finds_everything(self, session_client, workspace, project, issues, guest, guests_own):
+        self._restrict(project)
+        results = _search(session_client, workspace.slug, "sage")
+        assert _names(results) == {guests_own.name, issues["gateway"].name}
