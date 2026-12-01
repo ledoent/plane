@@ -9,8 +9,18 @@
 :3000 {
 	root * /usr/share/caddy/html
 
-	# Per-client-IP rate limiting for static asset requests
-	rate_limit {
+	# Per-client-IP rate limiting -- for pages only, never for /assets/*.
+	#
+	# Upstream (v1.5.0, #9716) limits EVERY request here to 300 a minute per
+	# client IP. The v1.5 SPA is code-split into hundreds of content-hashed
+	# chunks, so one person's cold load blows through that on its own: on
+	# 2026-12-01, the first morning after the v1.5.1 deploy, plane.meas-inst.com
+	# answered 429 to its own users, chunk after chunk (Caddy trusts
+	# X-Forwarded-For from private ranges, so the key is the real visitor IP the
+	# ingress passes in). Hashed assets are immutable, cacheable and cheap to
+	# serve -- throttling them protects nothing and breaks first loads. Page
+	# requests (index.html and SPA routes) keep the limit.
+	rate_limit @pages {
 		zone static {
 			key {client_ip}
 			events 300
