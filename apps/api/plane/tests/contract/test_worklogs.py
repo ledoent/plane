@@ -200,3 +200,101 @@ class TestWorklogSummary:
         assert res.status_code == 200
         assert res.data["total_duration"] == 0
         assert res.data["by_member"] == []
+
+
+class TestWorklogScoping:
+    """The URL's work item must belong to the URL's project.
+
+    ProjectEntityPermission only checks membership of ``project_id``, so the
+    issue id is the caller's to choose; without a check a member of one
+    project could book time against any work item in the instance.
+    """
+
+    @pytest.fixture
+    def foreign_issue(self, setup):
+        other_ws_owner = UserFactory()
+        other_ws = WorkspaceFactory(owner=other_ws_owner)
+        other_project = ProjectFactory(workspace=other_ws, name="Elsewhere")
+        state = State.objects.create(name="Foreign", project=other_project, workspace=other_ws, group="unstarted")
+        return Issue.objects.create(name="Not yours", project=other_project, workspace=other_ws, state=state)
+
+    @pytest.fixture
+    def sibling_issue(self, setup):
+        """Same workspace, a project the caller is not a member of."""
+        project = ProjectFactory(workspace=setup["workspace"], name="Next door", identifier="NEXT")
+        state = State.objects.create(name="Sibling", project=project, workspace=setup["workspace"], group="unstarted")
+        return Issue.objects.create(name="Next door", project=project, workspace=setup["workspace"], state=state)
+
+    @pytest.mark.parametrize("which", ["foreign_issue", "sibling_issue"])
+    def test_create_rejects_a_work_item_from_another_project(self, setup, request, which):
+        issue = request.getfixturevalue(which)
+        url = list_url({**setup, "issue": issue})
+
+        res = setup["client"].post(url, {"duration": 30}, format="json")
+
+        assert res.status_code == 404
+        assert not IssueWorklog.objects.filter(issue=issue).exists()
+
+    def test_summary_of_a_work_item_from_another_project_is_empty(self, setup, foreign_issue):
+        IssueWorklog.objects.create(
+            issue=foreign_issue,
+            project=foreign_issue.project,
+            workspace=foreign_issue.workspace,
+            logged_by=setup["owner"],
+            duration=60,
+        )
+        res = setup["client"].get(summary_url({**setup, "issue": foreign_issue}))
+        assert res.status_code == 200
+        assert res.data["total_duration"] == 0
+
+
+class TestWorklogGuestRule:
+    """Upstream's restricted-guest rule applies to worklogs like any other
+    issue sub-resource: with ``guest_view_all_features`` off, a guest sees
+    only work items they created."""
+
+    @pytest.fixture
+    def guest(self, setup):
+        user = UserFactory()
+        WorkspaceMemberFactory(workspace=setup["workspace"], member=user, role=5)
+        ProjectMemberFactory(project=setup["project"], member=user, role=5)
+        client = APIClient()
+        client.force_authenticate(user=user)
+        IssueWorklog.objects.create(
+            issue=setup["issue"],
+            project=setup["project"],
+            workspace=setup["workspace"],
+            logged_by=setup["owner"],
+            duration=60,
+        )
+        return {"user": user, "client": client}
+
+    def test_restricted_guest_cannot_read_worklogs_of_others_work_items(self, setup, guest):
+        setup["project"].guest_view_all_features = False
+        setup["project"].save()
+
+        assert guest["client"].get(list_url(setup)).status_code == 403
+        assert guest["client"].get(summary_url(setup)).status_code == 403
+
+    def test_restricted_guest_can_read_worklogs_on_their_own_work_item(self, setup, guest):
+        setup["project"].guest_view_all_features = False
+        setup["project"].save()
+        own = Issue.objects.create(
+            name="Guest's own",
+            project=setup["project"],
+            workspace=setup["workspace"],
+            state=setup["issue"].state,
+        )
+        # BaseModel.save overwrites created_by from the request user (none
+        # here), so set the author directly.
+        Issue.objects.filter(pk=own.pk).update(created_by=guest["user"])
+        assert guest["client"].get(list_url({**setup, "issue": own})).status_code == 200
+
+    def test_unrestricted_guest_can_read_but_not_write(self, setup, guest):
+        setup["project"].guest_view_all_features = True
+        setup["project"].save()
+
+        res = guest["client"].get(list_url(setup))
+        assert res.status_code == 200
+        assert len(res.data) == 1
+        assert guest["client"].post(list_url(setup), {"duration": 15}, format="json").status_code == 403

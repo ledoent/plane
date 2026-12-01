@@ -7,13 +7,26 @@ from django.db.models import Sum
 
 # Third Party imports
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 # Module imports
 from .. import BaseViewSet
-from plane.app.permissions import ProjectEntityPermission
+from plane.app.permissions import ProjectEntityPermission, issue_hidden_from_guest
 from plane.app.serializers import IssueWorklogSerializer
-from plane.db.models import IssueWorklog
+from plane.db.models import Issue, IssueWorklog
+
+
+def _deny_hidden_issue(request, kwargs):
+    """Apply upstream's restricted-guest rule to worklogs.
+
+    Every other issue sub-resource (links, comments, attachments, activity...)
+    refuses a guest on a project with ``guest_view_all_features`` off unless
+    they created the issue. Worklogs say who worked how long on it, so they
+    get the same rule rather than becoming the one side door.
+    """
+    if issue_hidden_from_guest(request, kwargs["slug"], kwargs["project_id"], kwargs["issue_id"]):
+        raise PermissionDenied("You are not allowed to view this issue")
 
 
 class IssueWorklogViewSet(BaseViewSet):
@@ -21,6 +34,10 @@ class IssueWorklogViewSet(BaseViewSet):
 
     model = IssueWorklog
     serializer_class = IssueWorklogSerializer
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        _deny_hidden_issue(request, kwargs)
 
     def get_queryset(self):
         return (
@@ -39,6 +56,11 @@ class IssueWorklogViewSet(BaseViewSet):
         )
 
     def create(self, request, slug, project_id, issue_id):
+        # The URL issue must belong to the URL workspace + project (404
+        # otherwise). Permission is checked against project_id alone, so
+        # without this a member of one project could book time against any
+        # work item in the instance by putting its id in their own URL.
+        Issue.objects.get(pk=issue_id, workspace__slug=slug, project_id=project_id)
         serializer = IssueWorklogSerializer(data=request.data)
         if serializer.is_valid():
             # logged_by is the caller, never the payload: letting a client name
@@ -77,6 +99,10 @@ class IssueWorklogSummaryEndpoint(BaseViewSet):
 
     permission_classes = [ProjectEntityPermission]
     model = IssueWorklog
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        _deny_hidden_issue(request, kwargs)
 
     def list(self, request, slug, project_id, issue_id):
         rows = (
