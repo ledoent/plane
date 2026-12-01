@@ -25,8 +25,38 @@
 		X-XSS-Protection "1; mode=block"
 	}
 
-	# SPA fallback
-	try_files {path} /index.html
+	# Hashed build assets are excluded from the SPA fallback, so a missing one
+	# answers 404.
+	#
+	# Without this, the fallback catches them too: a browser still running an
+	# index.html from before a deploy asks for a chunk hash that no longer
+	# exists and gets 200 text/html back. The module import then fails on HTML
+	# it tried to parse as JavaScript, and the app renders its error page --
+	# with nothing in the server logs, because every response was a 200. A 404
+	# makes the stale-client case visible instead of disguising it as a broken
+	# app.
+	@assets path /assets/*
+	@pages not path /assets/*
+	@spa {
+		not path /assets/*
+		file {
+			try_files {path} /index.html
+		}
+	}
+	rewrite @spa {file_match.relative}
+
+	# Content-hashed filenames, so they can be cached hard -- but only when the
+	# file was found. A cached 404 would pin a client to a broken chunk for a
+	# year if it asked a pod that had not rolled yet.
+	header @assets {
+		Cache-Control "public, max-age=31536000, immutable"
+		match status 200
+	}
+
+	# Everything outside /assets/ -- index.html above all -- must revalidate,
+	# or the browser keeps pointing at chunk hashes from the previous deploy.
+	header @pages Cache-Control "no-cache, must-revalidate"
+
 	file_server
 
 	# Access logs to stdout (default in Caddy)
