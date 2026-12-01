@@ -1,4 +1,4 @@
-FROM node:22-alpine AS base
+FROM node:22.23.5-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS base
 
 WORKDIR /app
 
@@ -13,6 +13,11 @@ RUN corepack enable pnpm
 
 FROM base AS builder
 
+# Bring in the root package.json first so corepack resolves the pnpm version
+# pinned in `packageManager`. Without it corepack fetches whatever pnpm is
+# newest, and pnpm >=12 aborts under qemu-emulated linux/amd64 builds with a
+# tokio I/O driver panic.
+COPY package.json ./
 RUN pnpm add -g turbo@2.10.11
 
 COPY . .
